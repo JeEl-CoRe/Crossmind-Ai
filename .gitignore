@@ -1,0 +1,31 @@
+# Environments & secrets (never commit real secrets or local env files)
+.venv/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python & test caches
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Large models, weights, databases & generated training data (regenerable locally)
+models/
+storage/
+training/adapters/
+training/fused/
+data/processed/
+*.safetensors
+*.gguf
+*.db
+*.sqlite
+*.sqlite3
+
+# Frontend & OS
+node_modules/
+.next/
+.DS_Store

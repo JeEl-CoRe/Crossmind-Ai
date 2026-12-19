@@ -1,0 +1,37 @@
+{
+  "case_id": "DEMO-2025-003",
+  "title": "Evidence Locker Chain-of-Custody Check",
+  "summary": "Fictional internal audit case mixing real timestamp/count/sequence discrepancies with benign rounding.",
+  "notice": "FICTIONAL TRAINING/DEMO CASE — No real persons or incidents.",
+  "statements": [
+    {
+      "statement_id": "S1",
+      "doc_type": "EVIDENCE_PROPERTY_RECEIPT",
+      "title": "Evidence Clerk Intake Log",
+      "author": "Elena Morales (Evidence Clerk)",
+      "reported_date": "2025-08-19",
+      "text": "INTAKE [PR-440]: Received 12 sealed evidence envelopes and about 20 cartons at Vault Corridor A on August 18, 2025 at 14:15 hrs. The intake seal was applied after the clerk logged the tag numbers."
+    },
+    {
+      "statement_id": "S2",
+      "doc_type": "OFFICER_INCIDENT_REPORT",
+      "title": "Detective Supplemental Report",
+      "author": "Det. L. Fontaine (Badge #214)",
+      "reported_date": "2025-08-20",
+      "text": "Supplemental audit reflects 9 sealed evidence envelopes and 19 cartons transferred to Vault Corridor A on August 18, 2025 at 16:45 hrs. Notes indicate the intake seal was applied before the tag numbers were logged."
+    },
+    {
+      "statement_id": "S3",
+      "doc_type": "CCTV_ACCESS_LOG",
+      "title": "Vault Badge Access Log",
+      "author": "Badge Reader V-01",
+      "reported_date": "2025-08-18",
+      "text": "ACCESS [2025-08-18 14:12 hrs]: Badge granted to Vault Corridor A (Evidence Clerk). ACCESS [2025-08-18 14:28 hrs]: Exit logged from Vault Corridor A. No vault badge swipe recorded between 16:00 hrs and 17:30 hrs."
+    }
+  ],
+  "expected_discrepancies": [
+    "DATE",
+    "QUANTITY",
+    "SEQUENCE"
+  ]
+}

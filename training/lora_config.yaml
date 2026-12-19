@@ -1,0 +1,28 @@
+model: models/mlx-community__Qwen2.5-7B-Instruct-4bit
+train: true
+fine_tune_type: lora
+optimizer: adamw
+data: data/processed
+seed: 42
+num_layers: 16
+batch_size: 2
+grad_accumulation_steps: 2
+iters: 1000
+val_batches: 25
+learning_rate: 8e-5
+lr_schedule:
+  name: cosine_decay
+  warmup: 25
+  warmup_init: 1e-6
+  arguments: [8e-5, 475, 8e-6]
+steps_per_report: 20
+steps_per_eval: 200
+save_every: 250
+adapter_path: training/adapters/for07-v1
+max_seq_length: 2048
+grad_checkpoint: true
+mask_prompt: true
+lora_parameters:
+  rank: 16
+  dropout: 0.05
+  scale: 20.0

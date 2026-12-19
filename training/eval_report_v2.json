@@ -1,0 +1,146 @@
+{
+  "model": "models/mlx-community__Qwen2.5-7B-Instruct-4bit",
+  "adapter": "training/adapters/for07-v2",
+  "test_slice": {
+    "task_a": 30,
+    "task_b": 60
+  },
+  "base": {
+    "label": "base",
+    "task_a": {
+      "count": 30,
+      "json_valid_rate": 0.0,
+      "verbatim_quote_rate": 0.0,
+      "category_f1": 0.0
+    },
+    "task_b": {
+      "count": 60,
+      "json_valid_rate": 1.0,
+      "status_accuracy": 0.6333,
+      "conflict_detection_precision": 0.8444,
+      "conflict_detection_recall": 0.9744,
+      "conflict_detection_f1": 0.9048,
+      "per_category_f1": {
+        "DATE": 0.75,
+        "LOCATION": 0.8333,
+        "QUANTITY": 0.8571,
+        "SEQUENCE": 0.8148
+      },
+      "hard_negative_fpr": 0.3333,
+      "verbatim_quote_rate": 0.9516,
+      "neutrality_pass_rate": 1.0,
+      "benign_explanation_rate": 1.0
+    },
+    "phase1_regression": {
+      "valid_schema": true,
+      "categories_detected": [
+        "DATE",
+        "LOCATION"
+      ],
+      "parsed": {
+        "status": "potential_contradiction",
+        "conflicts": [
+          {
+            "category": "DATE",
+            "severity": "medium",
+            "confidence": 0.85,
+            "excerpt_a_quote": "at 20:15 on 14 March",
+            "excerpt_b_quote": "at 20:15 on 16 March",
+            "neutral_explanation": "Both parties could be correct if the van entered on different days.",
+            "benign_explanations": [
+              "The witness might have misremembered the date.",
+              "The officer might have recorded the date incorrectly.",
+              "The van could have entered on both days, but at different times."
+            ],
+            "needs_human_review": true
+          },
+          {
+            "category": "LOCATION",
+            "severity": "medium",
+            "confidence": 0.85,
+            "excerpt_a_quote": "North Gate",
+            "excerpt_b_quote": "East Gate",
+            "neutral_explanation": "The gates might be close to each other, or the witness and officer could be referring to different gates.",
+            "benign_explanations": [
+              "The witness might have confused the North Gate with the East Gate.",
+              "The officer might have recorded the wrong gate.",
+              "Both gates could be in the same area, and the van could have entered through either."
+            ],
+            "needs_human_review": true
+          }
+        ],
+        "summary": "Both statements provide conflicting information regarding the date and location of the blue van's arrival.",
+        "needs_human_review": true
+      },
+      "raw_preview": null
+    }
+  },
+  "fine_tuned": {
+    "label": "for07-v1",
+    "task_a": {
+      "count": 30,
+      "json_valid_rate": 1.0,
+      "verbatim_quote_rate": 0.9908,
+      "category_f1": 1.0
+    },
+    "task_b": {
+      "count": 60,
+      "json_valid_rate": 1.0,
+      "status_accuracy": 0.8333,
+      "conflict_detection_precision": 0.9722,
+      "conflict_detection_recall": 0.8974,
+      "conflict_detection_f1": 0.9333,
+      "per_category_f1": {
+        "DATE": 0.8667,
+        "LOCATION": 0.8696,
+        "QUANTITY": 0.9524,
+        "SEQUENCE": 1.0
+      },
+      "hard_negative_fpr": 0.0476,
+      "verbatim_quote_rate": 1.0,
+      "neutrality_pass_rate": 1.0,
+      "benign_explanation_rate": 1.0
+    },
+    "phase1_regression": {
+      "valid_schema": true,
+      "categories_detected": [
+        "DATE",
+        "LOCATION"
+      ],
+      "parsed": {
+        "status": "potential_contradiction",
+        "conflicts": [
+          {
+            "category": "DATE",
+            "severity": "high",
+            "confidence": 0.88,
+            "excerpt_a_quote": "The blue van arrived at the North Gate at 20:15 on 14 March, before the alarm sounded.",
+            "excerpt_b_quote": "Officer Reyes logged the blue van entering through the East Gate at 20:15 on 16 March, after the alarm.",
+            "neutral_explanation": "Statement A lists 20:15 on 14 March for the blue van, whereas Statement B lists 20:15 on 16 March (a difference of 2 day(s)).",
+            "benign_explanations": [
+              "Unaligned device clocks or CCTV/CAD timestamp drift (e.g., daylight saving or timezone offset).",
+              "Statements may refer to two separate visits or shifts involving the same vehicle or person."
+            ],
+            "needs_human_review": true
+          },
+          {
+            "category": "LOCATION",
+            "severity": "high",
+            "confidence": 0.88,
+            "excerpt_a_quote": "The blue van arrived at the North Gate at 20:15 on 14 March, before the alarm sounded.",
+            "excerpt_b_quote": "Officer Reyes logged the blue van entering through the East Gate at 20:15 on 16 March, after the alarm.",
+            "neutral_explanation": "Statement A places the blue van at North Gate, whereas Statement B places it at East Gate for the corresponding timeframe.",
+            "benign_explanations": [
+              "The person or vehicle may have moved between locations during the unlogged interval.",
+              "Vantage point differences or partial obstruction may affect which gate or bay appeared in use."
+            ],
+            "needs_human_review": true
+          }
+        ],
+        "summary": "Identified 2 potential discrepancy item(s) across categories: DATE, LOCATION. These flags are leads for human review and are not proof of wrongdoing.",
+        "needs_human_review": true
+      },
+      "raw_preview": null
+    }
+  }
+}

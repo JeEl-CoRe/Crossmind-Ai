@@ -1,0 +1,46 @@
+{
+  "case_id": "DEMO-2025-001",
+  "title": "Harbor Warehouse Inventory Audit",
+  "summary": "Fictional multi-document case file involving an after-hours warehouse alarm and missing electronics shipment.",
+  "notice": "FICTIONAL TRAINING/DEMO CASE — No real persons or incidents.",
+  "statements": [
+    {
+      "statement_id": "S1",
+      "doc_type": "WITNESS_STATEMENT",
+      "title": "Night Guard Witness Statement",
+      "author": "Arthur Pendelton (Security Contractor)",
+      "reported_date": "2025-03-15",
+      "text": "I began my perimeter round on March 14, 2025 around 8:00 PM. A blue delivery van pulled into the North Loading Dock at 8:15 PM on March 14, 2025, right before the perimeter alarm sounded. From the booth I counted 14 pallets of sealed electronics stacked near Dock 4. I called dispatch after the van exited through the same gate."
+    },
+    {
+      "statement_id": "S2",
+      "doc_type": "OFFICER_INCIDENT_REPORT",
+      "title": "Initial Responding Officer Report",
+      "author": "Officer R. Reyes (Badge #412)",
+      "reported_date": "2025-03-15",
+      "text": "Unit 14 responded to Harbor Warehouse on 2025-03-14 at 20:32 hrs following an automated intrusion alert. Initial walkthrough with the night guard placed the blue delivery van at the East Gate at 20:15 hrs on March 16, 2025, after the perimeter alarm sounded. Shipping bay log appeared to show about 14 pallets earlier in the shift."
+    },
+    {
+      "statement_id": "S3",
+      "doc_type": "DISPATCH_CAD_LOG",
+      "title": "CAD Dispatch Event Log",
+      "author": "Dispatch Console #2",
+      "reported_date": "2025-03-14",
+      "text": "CAD-8841 [2025-03-14 20:19 hrs]: Automated perimeter alarm triggered at North Loading Dock. CAD-8842 [2025-03-14 20:22 hrs]: Security contractor called 911 regarding blue delivery van. CAD-8845 [2025-03-14 20:32 hrs]: Unit 14 arrived on scene at North Loading Dock."
+    },
+    {
+      "statement_id": "S4",
+      "doc_type": "EVIDENCE_PROPERTY_RECEIPT",
+      "title": "Warehouse Shipping Reconciliation",
+      "author": "Det. M. Osei (Badge #275)",
+      "reported_date": "2025-03-16",
+      "text": "INVENTORY RECEIPT [EV-102]: Post-incident audit at Dock 4 verified 18 pallets of sealed electronics (declared value $48,500) remaining on the manifest prior to departure. Compared to the morning handoff count of 14 pallets, four pallets require reconciliation."
+    }
+  ],
+  "expected_discrepancies": [
+    "DATE",
+    "LOCATION",
+    "QUANTITY",
+    "SEQUENCE"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "case_id": "DEMO-2025-002",
+  "title": "Express Freight Delivery Incident",
+  "summary": "Fictional freight handoff case featuring unit confusion (kg vs lbs), dual location-time claims, and sequence reversal.",
+  "notice": "FICTIONAL TRAINING/DEMO CASE — No real persons or incidents.",
+  "statements": [
+    {
+      "statement_id": "S1",
+      "doc_type": "WITNESS_STATEMENT",
+      "title": "Driver Written Statement",
+      "author": "Devon Brooks (Driver #209)",
+      "reported_date": "2025-05-04",
+      "text": "I arrived at South Service Bay at 10:30 AM on May 3, 2025 with the white cargo truck. The dock manifest listed 120 kg of copper spools. I signed the transfer receipt before the bay shutter was raised and remained at South Service Bay until 11:15 AM."
+    },
+    {
+      "statement_id": "S2",
+      "doc_type": "WITNESS_STATEMENT",
+      "title": "Dock Supervisor Statement",
+      "author": "Priya Nair (Dock Supervisor)",
+      "reported_date": "2025-05-04",
+      "text": "The white cargo truck pulled into West Perimeter Fence at 10:40 AM on May 3, 2025. I weighed the cargo spools and logged 120 lbs on the intake clipboard. In my recollection, the bay shutter was raised before the driver signed the transfer receipt."
+    },
+    {
+      "statement_id": "S3",
+      "doc_type": "CCTV_ACCESS_LOG",
+      "title": "Gate Access & Camera Log",
+      "author": "CAM-07 / Badge Reader #3",
+      "reported_date": "2025-05-03",
+      "text": "CAM-07 [2025-05-03 10:32 hrs]: White cargo truck entered South Service Bay. READER-03 [2025-05-03 10:36 hrs]: Bay shutter sensor recorded open state. CAM-07 [2025-05-03 10:41 hrs]: Driver observed signing clipboard after shutter opened."
+    }
+  ],
+  "expected_discrepancies": [
+    "LOCATION",
+    "QUANTITY",
+    "SEQUENCE"
+  ]
+}
