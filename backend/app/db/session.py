@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from backend.app.config import ROOT_DIR, get_settings
 from backend.app.db.models import AuditLog, Base
@@ -28,8 +29,12 @@ def _normalize_db_url(url: str) -> str:
 
 def build_engine(database_url: str | None = None) -> Engine:
     url = _normalize_db_url(database_url or get_settings().database_url)
-    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    return create_engine(url, connect_args=connect_args, future=True)
+    kwargs: dict[str, Any] = {"future": True}
+    if url.startswith("sqlite"):
+        kwargs["connect_args"] = {"check_same_thread": False}
+        if ":memory:" in url:
+            kwargs["poolclass"] = StaticPool
+    return create_engine(url, **kwargs)
 
 
 def init_db(engine: Engine | None = None) -> Engine:

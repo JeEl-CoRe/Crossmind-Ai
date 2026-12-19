@@ -40,7 +40,20 @@ class Settings(BaseSettings):
     chroma_dir: str = "./storage/chroma"
 
     # Security
-    jwt_secret: str = "change-me-in-production"
+    environment: str = "development"
+    jwt_secret: str = "dev-only-change-me-in-production-32bytes"
+    jwt_expire_minutes: int = 480
+
+    def validate_security(self) -> None:
+        if self.environment.lower() == "production" and (
+            not self.jwt_secret
+            or self.jwt_secret in ("change-me-in-production", "dev-only-change-me-in-production-32bytes")
+            or len(self.jwt_secret) < 32
+        ):
+            raise RuntimeError(
+                "Refusing to start in production with weak or default JWT_SECRET. "
+                "Set a strong random JWT_SECRET (>= 32 chars) in .env."
+            )
 
     def resolve_path(self, raw: str) -> Path:
         p = Path(raw)
