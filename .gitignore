@@ -28,4 +28,5 @@ data/processed/
 # Frontend & OS
 node_modules/
 .next/
+*.tsbuildinfo
 .DS_Store

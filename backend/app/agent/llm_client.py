@@ -39,7 +39,7 @@ class LocalOpenAIClient:
     ) -> None:
         settings = get_settings()
         self.base_url = base_url or settings.llm_base_url
-        self.model_id = model_id or settings.llm_model
+        self.model_id = model_id or settings.resolve_local_model(settings.llm_model)
         self.adapter_version = adapter_version or settings.adapter_version
         self._client = OpenAI(
             base_url=self.base_url,

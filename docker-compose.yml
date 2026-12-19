@@ -1,0 +1,93 @@
+# On-Premise / Air-Gapped Police Deployment Stack for Contradiction Hunter (FOR07)
+#
+# Small station (Ollama):
+#   docker compose up -d
+#
+# Department GPU server (vLLM):
+#   docker compose --profile vllm up -d postgres llm-vllm backend frontend
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hunter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_pg_password}
+      POSTGRES_DB: ${POSTGRES_DB:-hunter}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hunter}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Default single-server local LLM runtime (CPU or GPU, zero external API calls)
+  llm-ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+  # Optional high-concurrency GPU runtime for agency-wide hosting (--profile vllm)
+  llm-vllm:
+    image: vllm/vllm-openai:latest
+    profiles: ["vllm"]
+    restart: unless-stopped
+    command:
+      - --model
+      - /models/for07-v2-fp16
+      - --served-model-name
+      - contradiction-hunter-for07-v2
+      - --port
+      - "8080"
+    volumes:
+      - ./training/fused:/models:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      JWT_SECRET: ${JWT_SECRET:?Set a strong 32+ char JWT_SECRET in .env before starting production}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-hunter}:${POSTGRES_PASSWORD:-change_this_pg_password}@postgres:5432/${POSTGRES_DB:-hunter}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://llm-ollama:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-contradiction-hunter:for07-v2}
+      ADAPTER_VERSION: ${ADAPTER_VERSION:-for07-v2}
+      MODELS_DIR: /app/models
+      CHROMA_DIR: /app/storage/chroma
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      ANONYMIZED_TELEMETRY: "False"
+    volumes:
+      # Mount pre-downloaded offline embeddings & NLI weights for air-gapped networks
+      - ./models:/app/models:ro
+      - chroma_data:/app/storage/chroma
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  pg_data:
+  ollama_data:
+  chroma_data:

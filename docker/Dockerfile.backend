@@ -1,0 +1,41 @@
+# Production air-gapped FastAPI + LangGraph + Hybrid RAG backend image
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1 \
+    ANONYMIZED_TELEMETRY=False \
+    TOKENIZERS_PARALLELISM=false
+
+WORKDIR /app
+
+# Install runtime OS libs for psycopg/pdf/docx
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies (excluding Apple-only mlx-lm on Linux servers)
+RUN pip install --no-cache-dir \
+    fastapi uvicorn[standard] python-multipart pydantic pydantic-settings sse-starlette \
+    sqlalchemy psycopg[binary] chromadb rank-bm25 \
+    langgraph langchain-openai openai \
+    dateparser networkx rapidfuzz pypdf python-docx \
+    pyjwt bcrypt sentence-transformers torch transformers huggingface-hub
+
+COPY backend ./backend
+COPY data/demo_cases ./data/demo_cases
+
+# Create non-root forensic service account
+RUN useradd --create-home --shell /usr/sbin/nologin hunter \
+    && mkdir -p /app/storage /app/models \
+    && chown -R hunter:hunter /app
+
+USER hunter
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/health || exit 1
+
+CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
