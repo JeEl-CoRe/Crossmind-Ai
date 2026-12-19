@@ -1,11 +1,110 @@
 @import "tailwindcss";
 
+@theme inline {
+  /* Forensic Broadsheet Color System (from Stitch) */
+  --color-primary: #005D42;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #047857;
+  --color-on-primary-container: #FFFFFF;
+  --color-secondary: #BB0112;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: #FFDAD6;
+  --color-on-secondary-container: #93000B;
+  --color-tertiary: #7D4200;
+  --color-on-tertiary: #FFFFFF;
+  --color-tertiary-container: #FFE5D3;
+  --color-on-tertiary-container: #4D2600;
+  --color-error: #B91C1C;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #FFDAD6;
+  --color-on-error-container: #93000B;
+  --color-background: #FAF9F6;
+  --color-on-background: #1E1B17;
+  --color-surface: #FAF9F6;
+  --color-surface-dim: #E5E0D5;
+  --color-surface-bright: #FFFFFF;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #F4F1EA;
+  --color-surface-container: #ECE8DF;
+  --color-surface-container-high: #E5E0D5;
+  --color-surface-container-highest: #DDD7CA;
+  --color-on-surface: #1E1B17;
+  --color-surface-variant: #D9E5DD;
+  --color-on-surface-variant: #3E4943;
+  --color-outline: #56615A;
+  --color-outline-variant: #C9C2B6;
+  --color-inverse-surface: #1E1B17;
+  --color-inverse-on-surface: #FAF9F6;
+  --color-inverse-primary: #7BD8B1;
+
+  /* Radii */
+  --radius-none: 0px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-full: 9999px;
+
+  /* Spacing tokens */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 12px;
+  --spacing-gutter-lg: 16px;
+  --spacing-gutter-xl: 24px;
+  --spacing-section: 32px;
+  --spacing-page-margin: 24px;
+
+  /* Typography */
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-headline: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-title: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-label: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
-  background-color: #0b1120;
-  color: #e2e8f0;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: #FAF9F6;
+  color: #1E1B17;
+}
+
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes magnify-roam {
+  0%   { transform: translate(-72px, -18px) rotate(-10deg) scale(1); }
+  25%  { transform: translate(68px, -24px) rotate(8deg) scale(1.06); }
+  50%  { transform: translate(80px, 24px) rotate(12deg) scale(1); }
+  75%  { transform: translate(-64px, 22px) rotate(-8deg) scale(1.06); }
+  100% { transform: translate(-72px, -18px) rotate(-10deg) scale(1); }
+}
+
+@keyframes scan-line {
+  0%   { transform: translateY(-100%); opacity: 0.15; }
+  50%  { opacity: 0.45; }
+  100% { transform: translateY(420%); opacity: 0.15; }
+}
+
+.animate-magnify-roam {
+  animation: magnify-roam 3.2s ease-in-out infinite;
+}
+
+.animate-scan-line {
+  animation: scan-line 2.4s ease-in-out infinite;
 }
