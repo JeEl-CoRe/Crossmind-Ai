@@ -278,6 +278,8 @@ export default function HomePage() {
   });
 
   const activeCaseSummary = cases.find((c) => c.id === selectedId);
+  const canWrite = user.role !== "auditor";
+  const canViewAudit = user.role === "supervisor" || user.role === "auditor" || user.role === "admin";
   const statusBannerText = analyzing
     ? "INVESTIGATION IN PROGRESS · SCANNING EVIDENCE"
     : mode === "discrepancies"
@@ -297,10 +299,12 @@ export default function HomePage() {
             {/* Brand Header & Search Icon */}
             <div className="flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
-                <div className="flex h-8 w-8 items-center justify-center rounded-sm border border-on-surface bg-primary text-on-primary shadow-[2px_2px_0px_#1E1B17]">
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                    shield
-                  </span>
+                <div className="h-9 w-9 shrink-0 overflow-hidden rounded-sm border border-on-surface bg-on-surface shadow-[2px_2px_0px_#1E1B17]">
+                  <img
+                    src="/images/crossmind-logo.jpg"
+                    alt="Crossmind AI"
+                    className="h-full w-full object-cover"
+                  />
                 </div>
                 <span className="font-headline text-[16px] font-semibold leading-[22px] tracking-[-0.1px] text-on-surface">
                   Crossmind AI
@@ -329,16 +333,22 @@ export default function HomePage() {
             )}
 
             {/* + New Investigation */}
-            <button
-              type="button"
-              onClick={() => setShowCreateCase((v) => !v)}
-              className="inline-flex w-full items-center gap-gutter-sm rounded-sm border border-on-surface bg-surface-container-lowest px-gutter-md py-gutter-sm text-on-surface shadow-[2px_2px_0px_#1E1B17] transition-colors hover:bg-surface-container"
-            >
-              <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
-                edit_square
-              </span>
-              <span className="font-label text-[13px] font-semibold">New Investigation</span>
-            </button>
+            {canWrite ? (
+              <button
+                type="button"
+                onClick={() => setShowCreateCase((v) => !v)}
+                className="inline-flex w-full items-center gap-gutter-sm rounded-sm border border-on-surface bg-surface-container-lowest px-gutter-md py-gutter-sm text-on-surface shadow-[2px_2px_0px_#1E1B17] transition-colors hover:bg-surface-container"
+              >
+                <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+                  edit_square
+                </span>
+                <span className="font-label text-[13px] font-semibold">New Investigation</span>
+              </button>
+            ) : (
+              <div className="rounded-sm border border-tertiary bg-tertiary-container px-gutter-sm py-gutter-xs font-mono text-[11px] text-on-tertiary-container">
+                AUDITOR MODE · READ-ONLY + AUDIT
+              </div>
+            )}
 
             {showCreateCase && (
               <form
@@ -411,21 +421,28 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setMode("audit")}
-                className={`flex items-center gap-gutter-sm rounded-sm px-gutter-sm py-gutter-xs text-left transition-colors ${
+                className={`flex items-center justify-between gap-gutter-sm rounded-sm px-gutter-sm py-gutter-xs text-left transition-colors ${
                   mode === "audit"
                     ? "border border-primary bg-surface-variant text-on-surface-variant font-label text-[12px] font-semibold"
                     : "border border-transparent text-on-surface hover:bg-surface-container font-body text-[13px]"
                 }`}
               >
-                <span
-                  className={`material-symbols-outlined text-[18px] ${
-                    mode === "audit" ? "" : "text-outline"
-                  }`}
-                  aria-hidden="true"
-                >
-                  verified_user
+                <span className="flex items-center gap-gutter-sm">
+                  <span
+                    className={`material-symbols-outlined text-[18px] ${
+                      mode === "audit" ? "" : "text-outline"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    verified_user
+                  </span>
+                  <span>Forensic Audit Trail</span>
                 </span>
-                <span>Forensic Audit Trail</span>
+                {!canViewAudit && (
+                  <span className="material-symbols-outlined text-[14px] text-outline" aria-hidden="true">
+                    lock
+                  </span>
+                )}
               </button>
 
               <button
@@ -647,10 +664,11 @@ export default function HomePage() {
                 <div className="flex items-center gap-gutter-sm">
                   <button
                     type="button"
-                    onClick={() => setShowUpload((v) => !v)}
+                    onClick={() => canWrite && setShowUpload((v) => !v)}
+                    disabled={!canWrite}
                     aria-label="Add statement"
-                    title="Add Statement (TXT / MD / PDF / DOCX or paste)"
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-on-surface bg-surface-container-highest text-on-surface transition-colors hover:bg-surface-dim"
+                    title={canWrite ? "Add Statement (TXT / MD / PDF / DOCX or paste)" : "Read-only Auditor role cannot upload statements"}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-on-surface bg-surface-container-highest text-on-surface transition-colors hover:bg-surface-dim disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
                       add
@@ -682,8 +700,9 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={handleAnalyze}
-                  disabled={!detail || analyzing || Boolean(busyMsg)}
-                  className="inline-flex items-center justify-center gap-gutter-sm rounded-sm border border-on-surface bg-primary px-gutter-lg py-gutter-sm text-on-primary shadow-[3px_3px_0px_#1E1B17] transition-colors hover:bg-primary-container active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-60"
+                  disabled={!detail || !canWrite || analyzing || Boolean(busyMsg)}
+                  title={canWrite ? "Run Crossmind AI 5-node investigation" : "Read-only Auditor role cannot run new analyses"}
+                  className="inline-flex items-center justify-center gap-gutter-sm rounded-sm border border-on-surface bg-primary px-gutter-lg py-gutter-sm text-on-primary shadow-[3px_3px_0px_#1E1B17] transition-colors hover:bg-primary-container active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     play_arrow
@@ -924,6 +943,7 @@ export default function HomePage() {
                           key={flag.id}
                           flag={flag}
                           index={idx}
+                          canReview={canWrite}
                           onSaveReview={handleSaveReview}
                         />
                       ))}

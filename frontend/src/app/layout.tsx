@@ -4,6 +4,9 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Crossmind AI — Forensic Command Hub",
   description: "Self-hosted, zero-API-cost cross-statement forensic fact checker for investigators.",
+  icons: {
+    icon: "/images/crossmind-logo.jpg",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

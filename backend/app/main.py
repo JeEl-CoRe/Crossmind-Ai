@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -26,14 +27,24 @@ from backend.app.agent.graph import answer_investigator_query, build_hunter_grap
 from backend.app.agent.guardrails import ADVISORY_DISCLAIMER
 from backend.app.agent.llm_client import LLMBackend, LocalOpenAIClient
 from backend.app.auth import (
+    SelfRegisterRole,
     create_access_token,
     get_current_user,
+    register_account,
     require_roles,
     seed_default_dev_users,
+    serialize_user,
     verify_password,
 )
 from backend.app.brief import build_case_brief, render_brief_markdown
 from backend.app.config import ROOT_DIR, get_settings
+from backend.app.db.auth_db import (
+    AuthUser,
+    get_auth_db,
+    init_auth_db,
+    make_auth_session_factory,
+    record_auth_event,
+)
 from backend.app.db.models import (
     AuditLog,
     Case,
@@ -41,9 +52,8 @@ from backend.app.db.models import (
     FactRecord,
     Statement,
     StatementChunk,
-    User,
 )
-from backend.app.db.session import get_db, init_db, make_session_factory, record_audit
+from backend.app.db.session import get_db, init_db, record_audit
 from backend.app.ingestion.parser import (
     chunk_text_with_spans,
     parse_document_bytes,
@@ -57,6 +67,8 @@ from backend.app.rag.hybrid import HybridCaseIndex, LocalNLIPreFilter
 _index_singleton: HybridCaseIndex | None = None
 _nli_singleton: LocalNLIPreFilter | None = None
 _llm_singleton: LocalOpenAIClient | None = None
+_analyze_lock = threading.Lock()
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB per statement upload
 
 
 def get_hybrid_index() -> HybridCaseIndex:
@@ -84,9 +96,10 @@ def get_llm_client() -> LLMBackend:
 async def lifespan(_app: FastAPI):
     settings = get_settings()
     settings.validate_security()
-    engine = init_db()
-    with make_session_factory(engine)() as db:
-        seed_default_dev_users(db)
+    init_db()
+    auth_engine = init_auth_db()
+    with make_auth_session_factory(auth_engine)() as auth_db:
+        seed_default_dev_users(auth_db)
     yield
 
 
@@ -114,6 +127,15 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class RegisterRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=64)
+    password: str = Field(..., min_length=6, max_length=128)
+    full_name: str = Field(..., min_length=2, max_length=128)
+    role: SelfRegisterRole = "detective"
+    badge_number: str = Field(default="", max_length=64)
+    department: str = Field(default="Forensics Division", max_length=128)
+
+
 class CreateCaseRequest(BaseModel):
     case_number: str = Field(..., min_length=2, max_length=64)
     title: str = Field(..., min_length=2, max_length=255)
@@ -136,45 +158,79 @@ class ChatRequest(BaseModel):
 @app.get("/health")
 def health() -> dict[str, Any]:
     s = get_settings()
+    clean_model = s.llm_model.split("/")[-1].removeprefix("mlx-community__")
     return {
         "status": "ok",
         "offline_mode": bool(s.hf_hub_offline),
-        "llm_model": s.llm_model,
+        "llm_model": clean_model,
         "adapter_version": s.adapter_version,
         "advisory_notice": ADVISORY_DISCLAIMER,
     }
 
 
+@app.post("/auth/register", status_code=status.HTTP_201_CREATED)
+def register(
+    body: RegisterRequest,
+    auth_db: Session = Depends(get_auth_db),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    user = register_account(
+        auth_db,
+        username=body.username,
+        password=body.password,
+        full_name=body.full_name,
+        role=body.role,
+        badge_number=body.badge_number,
+        department=body.department,
+    )
+    token = create_access_token(user)
+    record_audit(
+        db,
+        actor_id=user.username,
+        action="REGISTER_ACCOUNT",
+        target_type="user",
+        target_id=user.id,
+        details={"role": user.role, "badge_number": user.badge_number},
+    )
+    db.commit()
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": serialize_user(user),
+    }
+
+
 @app.post("/auth/login")
-def login(body: LoginRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
-    user = db.query(User).filter(User.username == body.username, User.is_active.is_(True)).first()
+def login(
+    body: LoginRequest,
+    auth_db: Session = Depends(get_auth_db),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    clean_username = body.username.strip().lower()
+    user = (
+        auth_db.query(AuthUser)
+        .filter(AuthUser.username == clean_username, AuthUser.is_active.is_(True))
+        .first()
+    )
     if user is None or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password.")
+    user.last_login_at = datetime.now(UTC)
+    record_auth_event(auth_db, username=user.username, role=user.role, action="LOGIN")
+    auth_db.commit()
+
     token = create_access_token(user)
     record_audit(db, actor_id=user.username, action="LOGIN", target_type="user", target_id=user.id)
     db.commit()
     return {
         "access_token": token,
         "token_type": "bearer",
-        "user": {
-            "id": user.id,
-            "username": user.username,
-            "badge_number": user.badge_number,
-            "full_name": user.full_name,
-            "role": user.role,
-        },
+        "user": serialize_user(user),
     }
 
 
 @app.get("/auth/me")
-def me(user: User = Depends(get_current_user)) -> dict[str, Any]:
-    return {
-        "id": user.id,
-        "username": user.username,
-        "badge_number": user.badge_number,
-        "full_name": user.full_name,
-        "role": user.role,
-    }
+def me(user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    return serialize_user(user)
 
 
 # ---------------------------------------------------------------------------
@@ -183,7 +239,7 @@ def me(user: User = Depends(get_current_user)) -> dict[str, Any]:
 @app.post("/cases", status_code=status.HTTP_201_CREATED)
 def create_case(
     body: CreateCaseRequest,
-    user: User = Depends(require_roles("detective", "supervisor", "admin")),
+    user: AuthUser = Depends(require_roles("detective", "supervisor", "admin")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     if db.query(Case).filter(Case.case_number == body.case_number).first():
@@ -203,7 +259,7 @@ def create_case(
 
 @app.get("/cases")
 def list_cases(
-    _user: User = Depends(get_current_user),
+    _user: AuthUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     cases = db.query(Case).order_by(Case.id.desc()).all()
@@ -226,7 +282,7 @@ def list_cases(
 @app.get("/cases/{case_id}")
 def get_case(
     case_id: int,
-    _user: User = Depends(get_current_user),
+    _user: AuthUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     case = db.query(Case).filter(Case.id == case_id).first()
@@ -274,7 +330,7 @@ def get_case(
 @app.post("/cases/load-demo/{demo_slug}", status_code=status.HTTP_201_CREATED)
 def load_demo_case(
     demo_slug: str,
-    user: User = Depends(require_roles("detective", "supervisor", "admin")),
+    user: AuthUser = Depends(require_roles("detective", "supervisor", "admin")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     demo_path = ROOT_DIR / "data" / "demo_cases" / f"{demo_slug}.json"
@@ -349,7 +405,7 @@ async def upload_statement(
     reported_date: str = Form(""),
     raw_text: str | None = Form(None),
     file: UploadFile | None = File(None),
-    user: User = Depends(require_roles("detective", "supervisor", "admin")),
+    user: AuthUser = Depends(require_roles("detective", "supervisor", "admin")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     case = db.query(Case).filter(Case.id == case_id).first()
@@ -358,6 +414,11 @@ async def upload_statement(
 
     if file is not None:
         data = await file.read()
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail="File exceeds maximum allowed size of 5 MB.",
+            )
         parsed = parse_document_bytes(file.filename or "upload.txt", data)
     elif raw_text and raw_text.strip():
         parsed = parse_plain_text(f"{title}.txt", raw_text)
@@ -418,7 +479,7 @@ async def upload_statement(
 @app.post("/cases/{case_id}/analyze")
 def analyze_case(
     case_id: int,
-    user: User = Depends(require_roles("detective", "supervisor", "admin")),
+    user: AuthUser = Depends(require_roles("detective", "supervisor", "admin")),
     db: Session = Depends(get_db),
     index: HybridCaseIndex = Depends(get_hybrid_index),
     nli: LocalNLIPreFilter = Depends(get_nli_filter),
@@ -432,16 +493,17 @@ def analyze_case(
         raise HTTPException(status_code=400, detail="At least 2 statements are required to compare.")
 
     graph = build_hunter_graph(db=db, index=index, llm=llm, nli=nli)
-    final_state = graph.invoke({
-        "case_id": case.id,
-        "actor_id": user.username,
-        "chunks_indexed": 0,
-        "facts_extracted": 0,
-        "candidate_pairs": [],
-        "raw_flags": [],
-        "persisted_flag_ids": [],
-        "errors": [],
-    })
+    with _analyze_lock:
+        final_state = graph.invoke({
+            "case_id": case.id,
+            "actor_id": user.username,
+            "chunks_indexed": 0,
+            "facts_extracted": 0,
+            "candidate_pairs": [],
+            "raw_flags": [],
+            "persisted_flag_ids": [],
+            "errors": [],
+        })
     return {
         "case_id": case.id,
         "chunks_indexed": final_state["chunks_indexed"],
@@ -460,7 +522,7 @@ def list_flags(
     category: str | None = Query(None),
     severity: str | None = Query(None),
     review_status: str | None = Query(None),
-    _user: User = Depends(get_current_user),
+    _user: AuthUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     case = db.query(Case).filter(Case.id == case_id).first()
@@ -530,7 +592,7 @@ def review_flag(
     case_id: int,
     flag_id: int,
     body: ReviewFlagRequest,
-    user: User = Depends(require_roles("detective", "supervisor", "admin")),
+    user: AuthUser = Depends(require_roles("detective", "supervisor", "admin")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     flag = (
@@ -572,7 +634,7 @@ def review_flag(
 def chat_case(
     case_id: int,
     body: ChatRequest,
-    user: User = Depends(get_current_user),
+    user: AuthUser = Depends(get_current_user),
     db: Session = Depends(get_db),
     index: HybridCaseIndex = Depends(get_hybrid_index),
     llm: LLMBackend = Depends(get_llm_client),
@@ -603,7 +665,7 @@ def chat_case(
 @app.get("/cases/{case_id}/audit")
 def get_audit_log(
     case_id: int,
-    _user: User = Depends(require_roles("supervisor", "auditor", "admin")),
+    _user: AuthUser = Depends(require_roles("supervisor", "auditor", "admin")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = (
@@ -631,7 +693,7 @@ def export_brief(
     case_id: int,
     fmt: Literal["json", "markdown"] = Query("json"),
     include_unreviewed: bool = Query(False),
-    user: User = Depends(require_roles("detective", "supervisor", "auditor", "admin")),
+    user: AuthUser = Depends(require_roles("detective", "supervisor", "auditor", "admin")),
     db: Session = Depends(get_db),
 ) -> Any:
     case = db.query(Case).filter(Case.id == case_id).first()

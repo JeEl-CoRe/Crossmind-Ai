@@ -37,6 +37,7 @@ class Settings(BaseSettings):
 
     # Storage (SQLite+Chroma in dev; Postgres+pgvector in prod)
     database_url: str = "sqlite:///./storage/hunter.db"
+    auth_database_url: str = "sqlite:///./storage/auth.db"
     chroma_dir: str = "./storage/chroma"
 
     # Security

@@ -1,14 +1,18 @@
-/** Typed API client for FOR07 Contradiction Hunter FastAPI backend. */
+/** Typed API client for Crossmind AI (FOR07) FastAPI backend (same-origin /api proxy). */
 
 export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "/api";
+
+export type UserRole = "detective" | "supervisor" | "auditor" | "admin";
 
 export interface UserProfile {
   id: number;
   username: string;
   badge_number: string;
   full_name: string;
-  role: "detective" | "supervisor" | "auditor" | "admin";
+  department?: string;
+  role: UserRole;
+  permissions?: string[];
 }
 
 export interface CaseSummary {
@@ -160,6 +164,19 @@ export const api = {
     apiFetch<{ access_token: string; user: UserProfile }>("/auth/login", null, {
       method: "POST",
       body: JSON.stringify({ username, password }),
+    }),
+
+  register: (body: {
+    username: string;
+    password: string;
+    full_name: string;
+    role: UserRole;
+    badge_number?: string;
+    department?: string;
+  }) =>
+    apiFetch<{ access_token: string; user: UserProfile }>("/auth/register", null, {
+      method: "POST",
+      body: JSON.stringify(body),
     }),
 
   me: (token: string) => apiFetch<UserProfile>("/auth/me", token),

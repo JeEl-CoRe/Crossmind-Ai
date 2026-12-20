@@ -6,6 +6,7 @@ import { DiscrepancyFlag, FlagStatementExcerpt, ReviewStatus } from "@/lib/api";
 interface Props {
   flag: DiscrepancyFlag;
   index: number;
+  canReview?: boolean;
   onSaveReview: (
     flagId: number,
     status: Exclude<ReviewStatus, "unreviewed">,
@@ -83,7 +84,7 @@ function HighlightedDocument({
   );
 }
 
-export function SideBySideViewer({ flag, index, onSaveReview }: Props) {
+export function SideBySideViewer({ flag, index, canReview = true, onSaveReview }: Props) {
   const [status, setStatus] = useState<Exclude<ReviewStatus, "unreviewed">>(
     flag.review_status === "unreviewed" ? "needs_follow_up" : flag.review_status,
   );
@@ -195,42 +196,51 @@ export function SideBySideViewer({ flag, index, onSaveReview }: Props) {
           </span>
         </div>
 
-        <div className="grid gap-2 md:grid-cols-3">
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as Exclude<ReviewStatus, "unreviewed">)}
-            className="rounded-sm border border-on-surface bg-surface-container-lowest px-2.5 py-1.5 font-body text-[13px] text-on-surface outline-none focus:border-primary"
-          >
-            {REVIEW_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+        {canReview ? (
+          <>
+            <div className="grid gap-2 md:grid-cols-3">
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as Exclude<ReviewStatus, "unreviewed">)}
+                className="rounded-sm border border-on-surface bg-surface-container-lowest px-2.5 py-1.5 font-body text-[13px] text-on-surface outline-none focus:border-primary"
+              >
+                {REVIEW_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
 
-          <input
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Detective notes (e.g., verify CAD console / re-interview witness)..."
-            className="rounded-sm border border-on-surface bg-surface-container-lowest px-2.5 py-1.5 font-body text-[13px] text-on-surface outline-none focus:border-primary md:col-span-2"
-          />
-        </div>
+              <input
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Detective notes (e.g., verify CAD console / re-interview witness)..."
+                className="rounded-sm border border-on-surface bg-surface-container-lowest px-2.5 py-1.5 font-body text-[13px] text-on-surface outline-none focus:border-primary md:col-span-2"
+              />
+            </div>
 
-        <div className="mt-2.5 flex items-center justify-end gap-3">
-          {savedMsg && (
-            <span className="font-mono text-[11px] text-primary">
-              ✓ Saved to forensic audit trail
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="rounded-sm border border-on-surface bg-primary px-3 py-1 font-label text-[12px] font-semibold text-on-primary shadow-[2px_2px_0px_#1E1B17] transition-colors hover:bg-primary-container active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50"
-          >
-            {saving ? "Saving..." : "Save Review Decision"}
-          </button>
-        </div>
+            <div className="mt-2.5 flex items-center justify-end gap-3">
+              {savedMsg && (
+                <span className="font-mono text-[11px] text-primary">
+                  ✓ Saved to forensic audit trail
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="rounded-sm border border-on-surface bg-primary px-3 py-1 font-label text-[12px] font-semibold text-on-primary shadow-[2px_2px_0px_#1E1B17] transition-colors hover:bg-primary-container active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save Review Decision"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="font-mono text-[11px] text-outline">
+            Read-only Auditor access: only Detective, Supervisor, or Admin roles can modify sign-off decisions.
+            {flag.reviewer_notes ? ` Notes: "${flag.reviewer_notes}"` : ""}
+          </p>
+        )}
       </div>
     </article>
   );

@@ -21,6 +21,14 @@ from backend.app.agent.guardrails import (
 )
 from backend.app.auth import seed_default_dev_users
 from backend.app.config import Settings
+from backend.app.db.auth_db import (
+    AuthEvent,
+    AuthUser,
+    build_auth_engine,
+    get_auth_db,
+    init_auth_db,
+    make_auth_session_factory,
+)
 from backend.app.db.session import build_engine, get_db, init_db, make_session_factory
 from backend.app.main import app, get_hybrid_index, get_llm_client, get_nli_filter
 from backend.app.prompts import TASK_A_SYSTEM_PROMPT, TASK_B_SYSTEM_PROMPT
@@ -184,8 +192,10 @@ def test_guardrail_critic_sanitizes_accusations_and_rejects_hallucinations() -> 
 def test_full_phase4_api_rbac_agent_review_chat_and_brief() -> None:
     engine = init_db(build_engine("sqlite:///:memory:"))
     session_factory = make_session_factory(engine)
-    with session_factory() as db:
-        seed_default_dev_users(db)
+    auth_engine = init_auth_db(build_auth_engine("sqlite:///:memory:"))
+    auth_session_factory = make_auth_session_factory(auth_engine)
+    with auth_session_factory() as adb:
+        seed_default_dev_users(adb)
 
     index = HybridCaseIndex(ephemeral=True, embed_fn=_stub_embed)
     stub_nli = _StubNLI()
@@ -195,7 +205,12 @@ def test_full_phase4_api_rbac_agent_review_chat_and_brief() -> None:
         with session_factory() as db:
             yield db
 
+    def override_auth_db():
+        with auth_session_factory() as adb:
+            yield adb
+
     app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_auth_db] = override_auth_db
     app.dependency_overrides[get_hybrid_index] = lambda: index
     app.dependency_overrides[get_nli_filter] = lambda: stub_nli
     app.dependency_overrides[get_llm_client] = lambda: stub_llm
@@ -283,5 +298,116 @@ def test_full_phase4_api_rbac_agent_review_chat_and_brief() -> None:
         assert "REVIEW_FLAG" in actions
         assert "EXPORT_BRIEF" in actions
         assert "RAG_CHAT_QUERY" in actions
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_create_account_with_role_persists_in_auth_db_and_enforces_rbac() -> None:
+    case_engine = init_db(build_engine("sqlite:///:memory:"))
+    case_factory = make_session_factory(case_engine)
+    auth_engine = init_auth_db(build_auth_engine("sqlite:///:memory:"))
+    auth_factory = make_auth_session_factory(auth_engine)
+
+    def override_db():
+        with case_factory() as db:
+            yield db
+
+    def override_auth_db():
+        with auth_factory() as adb:
+            yield adb
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_auth_db] = override_auth_db
+
+    try:
+        client = TestClient(app)
+
+        # 1. Create a Detective account in the dedicated auth DB
+        r_det = client.post(
+            "/auth/register",
+            json={
+                "username": "det_vance",
+                "password": "strongpassword1",
+                "full_name": "Det. A. Vance",
+                "badge_number": "BADGE-509",
+                "role": "detective",
+            },
+        )
+        assert r_det.status_code == 201
+        assert r_det.json()["user"]["role"] == "detective"
+
+        # Duplicate username must be rejected with 409
+        dup = client.post(
+            "/auth/register",
+            json={
+                "username": "det_vance",
+                "password": "strongpassword1",
+                "full_name": "Duplicate",
+                "role": "supervisor",
+            },
+        )
+        assert dup.status_code == 409
+
+        # Self-registering as admin must be blocked (422 validation error)
+        adm_try = client.post(
+            "/auth/register",
+            json={
+                "username": "rogue_admin",
+                "password": "strongpassword1",
+                "full_name": "Rogue Admin",
+                "role": "admin",
+            },
+        )
+        assert adm_try.status_code == 422
+
+        # 2. Sign in again with the newly created Detective account -> restores detective role
+        login_det = client.post("/auth/login", json={"username": "det_vance", "password": "strongpassword1"})
+        assert login_det.status_code == 200
+        det_user = login_det.json()["user"]
+        assert det_user["role"] == "detective"
+        det_hdr = {"Authorization": f"Bearer {login_det.json()['access_token']}"}
+
+        # Detective can create cases, cannot view audit log
+        c_res = client.post(
+            "/cases",
+            headers=det_hdr,
+            json={"case_number": "AUTH-TEST-01", "title": "Role Verification Case", "summary": ""},
+        )
+        assert c_res.status_code == 201
+        case_id = c_res.json()["id"]
+        assert client.get(f"/cases/{case_id}/audit", headers=det_hdr).status_code == 403
+
+        # 3. Create an Auditor account -> sign in again -> read-only + audit access enforced
+        r_aud = client.post(
+            "/auth/register",
+            json={
+                "username": "aud_chen",
+                "password": "auditpassword2",
+                "full_name": "Auditor M. Chen",
+                "role": "auditor",
+            },
+        )
+        assert r_aud.status_code == 201
+        login_aud = client.post("/auth/login", json={"username": "aud_chen", "password": "auditpassword2"})
+        assert login_aud.status_code == 200
+        assert login_aud.json()["user"]["role"] == "auditor"
+        aud_hdr = {"Authorization": f"Bearer {login_aud.json()['access_token']}"}
+
+        # Auditor is blocked from creating cases (403) but allowed to view cases & audit trail (200)
+        assert (
+            client.post(
+                "/cases",
+                headers=aud_hdr,
+                json={"case_number": "AUD-BLOCK", "title": "Blocked", "summary": ""},
+            ).status_code
+            == 403
+        )
+        assert client.get(f"/cases/{case_id}", headers=aud_hdr).status_code == 200
+        assert client.get(f"/cases/{case_id}/audit", headers=aud_hdr).status_code == 200
+
+        # Confirm users and auth events were persisted in the separate auth database
+        with auth_factory() as adb:
+            assert adb.query(AuthUser).count() == 2
+            assert adb.query(AuthEvent).count() >= 4
     finally:
         app.dependency_overrides.clear()
