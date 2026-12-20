@@ -19,14 +19,27 @@ storage/
 training/adapters/
 training/fused/
 data/processed/
+data/raw_open/*
 *.safetensors
 *.gguf
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
 *.sqlite
 *.sqlite3
+*.sql
+
+# Logs & IDE
+*.log
+logs/
+.vscode/
+.idea/
 
 # Frontend & OS
 node_modules/
 .next/
+frontend/out/
+next-env.d.ts
 *.tsbuildinfo
 .DS_Store
