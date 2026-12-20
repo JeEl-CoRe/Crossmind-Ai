@@ -14,7 +14,7 @@
 [![Zero API Cost](https://img.shields.io/badge/Cloud%20API%20Cost-%240%20Air--Gapped-2EA043)](#-architecture)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[Live Judge Demo](#-live-demo-for-judges) •
+[Live Demo](#-live-demo) •
 [Architecture](#-architecture) •
 [Fine-Tuning Benchmarks](#-local-fine-tuning-benchmarks-for07-v2) •
 [Local Quickstart](#option-1-local-quickstart-apple-silicon--mlx) •
