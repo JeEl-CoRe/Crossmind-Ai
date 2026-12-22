@@ -32,9 +32,9 @@
 
 ## 🌐 Live Demo (For Judges)
 
-Try the live self-hosted instance proxied directly from local Apple Silicon hardware via Cloudflare Quick Tunnel (zero cloud LLM APIs):
+Try the live self-hosted instance proxied directly from local Apple Silicon hardware via a permanent **ngrok Static Domain** (zero cloud LLM APIs):
 
-- **Live Web App (Cloudflare Tunnel):** **https://major-pre-country-arlington.trycloudflare.com**
+- **Permanent Live Web App:** **https://oversweet-oxidize-uncle.ngrok-free.dev**
 
 ### Demo Credentials
 
@@ -46,7 +46,7 @@ Try the live self-hosted instance proxied directly from local Apple Silicon hard
 | **Admin** | `admin1` | `admin123` | Full system access + account & user management |
 
 > [!NOTE]
-> Cloudflare Quick Tunnel URLs are ephemeral per session. If hosting a fresh live demo from your own machine, run `./scripts/share_demo.sh` to start the full local stack (MLX + FastAPI + Next.js + `caffeinate`) and generate a new `*.trycloudflare.com` link exposing only port `3000`.
+> Hosted directly from local Apple Silicon hardware at $0 API cost using `./scripts/share_permanent.sh` (fixed ngrok static domain) or `./scripts/share_demo.sh` (ephemeral Cloudflare Quick Tunnel), exposing only Next.js port `3000` with same-origin `/api` proxying.
 
 ---
 
@@ -137,15 +137,18 @@ uv run --offline python training/prepare_dataset.py
 - **FastAPI Swagger Docs:** `http://127.0.0.1:8000/docs`
 - **Local MLX OpenAI-Compatible API:** `http://127.0.0.1:8080/v1`
 
-#### Sharing Your Local Instance with Judges via Cloudflare Tunnel
+#### Sharing Your Local Instance on a Permanent URL (ngrok) or Quick Tunnel (Cloudflare)
 
-Requires [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation/):
+- **Permanent URL (never changes across restarts):** Set `NGROK_DOMAIN` and `NGROK_AUTHTOKEN` in `.env`, then run:
+  ```bash
+  ./scripts/share_permanent.sh
+  ```
+- **One-off temporary link (Cloudflare Quick Tunnel, no account needed):**
+  ```bash
+  ./scripts/share_demo.sh
+  ```
 
-```bash
-./scripts/share_demo.sh
-```
-
-This keeps the Mac awake (`caffeinate`), launches the local stack, and creates a free Cloudflare Quick Tunnel pointing strictly to Next.js (`127.0.0.1:3000`), keeping FastAPI and MLX private on localhost.
+Both scripts keep your Mac awake (`caffeinate`), launch the full local stack, and expose strictly Next.js (`127.0.0.1:3000`), keeping FastAPI and MLX private on localhost.
 
 ---
 

@@ -7,7 +7,7 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -30,11 +30,21 @@ def _normalize_db_url(url: str) -> str:
 def build_engine(database_url: str | None = None) -> Engine:
     url = _normalize_db_url(database_url or get_settings().database_url)
     kwargs: dict[str, Any] = {"future": True}
+    is_file_sqlite = url.startswith("sqlite") and ":memory:" not in url
     if url.startswith("sqlite"):
-        kwargs["connect_args"] = {"check_same_thread": False}
+        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
         if ":memory:" in url:
             kwargs["poolclass"] = StaticPool
-    return create_engine(url, **kwargs)
+    engine = create_engine(url, **kwargs)
+    if is_file_sqlite:
+        @event.listens_for(engine, "connect")
+        def _set_sqlite_pragmas(dbapi_conn: Any, _conn_record: Any) -> None:
+            cursor = dbapi_conn.cursor()
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
+            cursor.execute("PRAGMA busy_timeout=30000")
+            cursor.close()
+    return engine
 
 
 def init_db(engine: Engine | None = None) -> Engine:
@@ -47,9 +57,15 @@ def make_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
+_cached_factories: dict[str, sessionmaker[Session]] = {}
+
+
 def get_db() -> Generator[Session, None, None]:
-    engine = init_db()
-    factory = make_session_factory(engine)
+    url = _normalize_db_url(get_settings().database_url)
+    factory = _cached_factories.get(url)
+    if factory is None:
+        factory = make_session_factory(init_db(build_engine(url)))
+        _cached_factories[url] = factory
     db = factory()
     try:
         yield db

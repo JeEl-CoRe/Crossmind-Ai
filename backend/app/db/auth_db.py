@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Engine, Integer, String, Text, create_engine
+from sqlalchemy import Boolean, DateTime, Engine, Integer, String, Text, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -68,11 +68,21 @@ def _normalize_auth_url(url: str) -> str:
 def build_auth_engine(database_url: str | None = None) -> Engine:
     url = _normalize_auth_url(database_url or get_settings().auth_database_url)
     kwargs: dict[str, Any] = {"future": True}
+    is_file_sqlite = url.startswith("sqlite") and ":memory:" not in url
     if url.startswith("sqlite"):
-        kwargs["connect_args"] = {"check_same_thread": False}
+        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
         if ":memory:" in url:
             kwargs["poolclass"] = StaticPool
-    return create_engine(url, **kwargs)
+    engine = create_engine(url, **kwargs)
+    if is_file_sqlite:
+        @event.listens_for(engine, "connect")
+        def _set_sqlite_pragmas(dbapi_conn: Any, _conn_record: Any) -> None:
+            cursor = dbapi_conn.cursor()
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
+            cursor.execute("PRAGMA busy_timeout=30000")
+            cursor.close()
+    return engine
 
 
 def init_auth_db(engine: Engine | None = None) -> Engine:
